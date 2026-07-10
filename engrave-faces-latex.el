@@ -75,8 +75,14 @@ When THEME is given, the style used is obtained from `engrave-faces-get-theme'."
         (st    (plist-get style         :strike-through))
         (it    (eql (plist-get style    :slant) 'italic))
         (bl    (member (plist-get style :weight) '(bold extra-bold))))
-    (concat (when fg (format "\\definecolor{EF%s}{HTML}{%s}\n" short (substring fg 1)))
-            (when bg (format "\\definecolor{Ef%s}{HTML}{%s}\n" short (substring bg 1)))
+    (concat (when fg (format "\\definecolor{EF%s}{HTML}{%s}\n"
+                             short
+                             (engrave-faces-latex--expand-html-color
+                              (substring fg 1))))
+            (when bg (format "\\definecolor{Ef%s}{HTML}{%s}\n"
+                             short
+                             (engrave-faces-latex--expand-html-color
+                              (substring bg 1))))
             "\\newcommand{\\EF" short "}[1]{"
             (when (and bg (not (eq face 'default)))
               (concat "\\colorbox{Ef" short "}{\\efstrut{}"))
@@ -98,8 +104,10 @@ When THEME is given, the style used is obtained from `engrave-faces-get-theme'."
           (bl (member (plist-get attrs :weight) '(bold extra-bold)))
           (st (plist-get attrs         :strike-through)))
       (concat
-       (when bg (concat "\\colorbox[HTML]{" (substring bg 1) "}{"))
-       (when fg (concat "\\textcolor[HTML]{" (substring fg 1) "}{"))
+       (when bg (concat "\\colorbox[HTML]{"
+                        (engrave-faces-latex--expand-html-color (substring bg 1)) "}{"))
+       (when fg (concat "\\textcolor[HTML]{"
+                        (engrave-faces-latex--expand-html-color (substring fg 1)) "}{"))
        (when st "\\sout{") (when bl "\\textbf{") (when it "\\textit{")
        content
        (when bg "}") (when fg "}") (when st "}") (when bl "}") (when it "}")))))
@@ -172,6 +180,21 @@ When THEME is given, the style used is obtained from `engrave-faces-get-theme'."
            t t))
         (buffer-string)))))
 
+
+(defun engrave-faces-latex--expand-html-color (color)
+  "Expand 3-digit HTML color to 6-digit format.
+COLOR should be a string without the # prefix."
+  (if (and (stringp color) (= (length color) 3))
+      (progn
+        ;; (print color)
+        (let ((result
+               (concat (make-string 2 (aref color 0))
+                       (make-string 2 (aref color 1))
+                       (make-string 2 (aref color 2)))))
+          ;; (print result)
+          result))
+    color))
+
 (defun engrave-faces-latex--post-processing ()
   "Set the initial text color and curly paren positioning.
 Trailing curly parens are sometimes put on the next line,
@@ -181,7 +204,10 @@ and need to be moved back."
    (let ((style (cdr (assoc 'default engrave-faces-current-preset-style))))
      (if (eq engrave-faces-latex-output-style 'preset)
          (format "\\color{EF%s}" (plist-get style :slug))
-       (concat "\\color[HTML]{" (substring (plist-get style :foreground) 1) "}"))))
+       (concat "\\color[HTML]{"
+               (engrave-faces-latex--expand-html-color
+                (substring (plist-get style :foreground) 1))
+               "}"))))
   (goto-char (point-min))
   (while (re-search-forward "\n\\([[:space:]]*\\)\\(}+\\)" nil t)
     (replace-match "\\2\n\\1")))
@@ -201,7 +227,7 @@ and need to be moved back."
           "
 \\begin{document}\n"
           (let ((default-face
-                  (alist-get 'default engrave-faces-current-preset-style)))
+                 (alist-get 'default engrave-faces-current-preset-style)))
             (concat
              (when (plist-get default-face :background)
                (format "\\pagecolor{Ef%s}\n" (plist-get default-face :slug)))
